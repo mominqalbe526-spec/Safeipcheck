@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark"> <!-- Dark mode by default -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis Results - SafeIPCheck</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- Leaflet CSS (for Map) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        #ip-map {
+            height: 300px;
+            width: 100%;
+            border-radius: 0.5rem;
+            z-index: 1;
+        }
+        .port-scan-list .list-group-item {
+            padding: 0.5rem 1rem;
+        }
+    </style>
+</head>
+<body class="bg-body-tertiary">
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg bg-body-secondary shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="/">SafeIPCheck</a>
+            
+            <!-- Theme Toggler -->
+            <div class="theme-toggler dropdown ms-auto me-2">
+                <button class="btn btn-outline-secondary border-0" type="button" id="themeToggleBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-sun-fill d-none" id="theme-icon-light"></i>
+                    <i class="bi bi-moon-stars-fill" id="theme-icon-dark"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="themeToggleBtn">
+                    <li><button class="dropdown-item d-flex align-items-center" type="button" data-bs-theme-value="light"><i class="bi bi-sun-fill me-2"></i> Light</button></li>
+                    <li><button class="dropdown-item d-flex align-items-center" type="button" data-bs-theme-value="dark"><i class="bi bi-moon-stars-fill me-2"></i> Dark</button></li>
+                    <li><button class="dropdown-item d-flex align-items-center" type="button" data-bs-theme-value="auto"><i class="bi bi-circle-half me-2"></i> Auto</button></li>
+                </ul>
+            </div>
+            
+            <a href="/" class="btn btn-outline-primary btn-sm">New Check</a>
+        </div>
+    </nav>
+
+    <div class="container my-5">
+
+        <!-- NEW: Tech Scanner Loader -->
+        <div id="loader" class="scanner-loader">
+            <div class="scanner-reticle">
+                <div class="scanner-line"></div>
+            </div>
+            <p>Scanning Your Connection...</p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error-alert" class="alert alert-danger d-none" role="alert">
+            <h4 class="alert-heading">Analysis Failed!</h4>
+            <p>We couldn't complete the analysis. <span id="error-message"></span></p>
+            <hr>
+            <p class="mb-0">Please try again later or <a href="/" class="alert-link">return home</a>.</p>
+        </div>
+
+        <!-- Results Dashboard (Hidden by default) -->
+        <div id="results-dashboard" class="d-none">
+            
+            <!-- MODIFIED: Header adjusted for mobile -->
+            <div class="d-flex justify-content-between align-items-start align-items-md-center flex-column flex-md-row mb-4 gap-2">
+                <h1 class="h2 mb-2 mb-md-0">Your Security Report</h1>
+                <!-- MODIFIED: This div will stack on mobile -->
+                <div class="d-flex flex-column flex-md-row gap-2 w-100 w-md-auto">
+                    <a href="/history" class="btn btn-outline-secondary">
+                        <i class="bi bi-clock-history me-1"></i> View History
+                    </a>
+                    <a href="/report" id="download-report-btn" class="btn btn-success">
+                        <i class="bi bi-file-earmark-arrow-down-fill me-1"></i> Download PDF
+                    </a>
+                    <a href="/stability" id="stability-test-btn" class="btn btn-primary">
+                        <i class="bi bi-activity me-1"></i> Run Live Network Monitor
+                    </a>
+                </div>
+            </div>
+
+            <!-- New Layout (Bootstrap 'col-lg-*' classes are already mobile-first and will stack) -->
+            <div class="row g-4">
+                
+                <!-- Row 1: Score & Recommendations -->
+                <div class="col-lg-4 col-md-6"> <!-- Added col-md-6 -->
+                    <div class="card h-100 shadow-sm border-0">
+                        <div class="card-header"><h5 class="mb-0">Overall Risk Score</h5></div>
+                        <div class="card-body text-center">
+                            <div class="gauge-container mx-auto">
+                                <canvas id="riskGauge"></canvas>
+                                <div id="risk-score-text" class="gauge-text"></div>
+                            </div>
+                            <h3 id="risk-level" class="mt-3 mb-0"></h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-8 col-md-6"> <!-- Added col-md-6 -->
+                    <div class="card h-100 shadow-sm border-0">
+                        <div class="card-header"><h5 class="mb-0">Recommendations</h5></div>
+                        <div class="card-body">
+                            <ul id="recommendations-list" class="list-unstyled mb-0 vstack gap-3">
+                                <!-- JS will populate this -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Connection & Map -->
+                <div class="col-lg-5 col-md-6"> <!-- Added col-md-6 -->
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header"><h5 class="mb-0">Connection Details</h5></div>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item d-flex justify-content-between flex-wrap"><strong>Public IP:</strong> <span id="ip-address" class="text-muted text-break-all"></span></li>
+                            <li class="list-group-item d-flex justify-content-between flex-wrap"><strong>ISP:</strong> <span id="ip-isp" class="text-muted text-break-all"></span></li>
+                            <li class="list-group-item d-flex justify-content-between flex-wrap"><strong>Organization:</strong> <span id="ip-org" class="text-muted text-break-all"></span></li>
+                            <li class="list-group-item d-flex justify-content-between flex-wrap"><strong>Location:</strong> <span id="ip-location" class="text-muted text-break-all"></span></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="col-lg-7 col-md-6"> <!-- Added col-md-6 -->
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header"><h5 class="mb-0">Approximate Location</h5></div>
+                        <div class="card-body p-2">
+                            <div id="ip-map"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Security & Privacy -->
+                <div class="col-lg-4 col-md-6"> <!-- Added col-md-6 -->
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header"><h5 class="mb-0">Anonymity & Privacy</h5></div>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item d-flex justify-content-between"><strong>VPN Detected:</strong> <span id="sec-vpn"></span></li>
+                            <li class="list-group-item d-flex justify-content-between"><strong>Proxy Detected:</strong> <span id="sec-proxy"></span></li>
+                            <li class="list-group-item d-flex justify-content-between"><strong>Tor Node:</strong> <span id="sec-tor"></span></li>
+                            <li class="list-group-item d-flex justify-content-between"><strong>Abuse Score:</strong> <span id="sec-abuse"></span></li>
+                            <li class="list-group-item d-flex justify-content-between"><strong>WebRTC Leak:</strong> <span id="privacy-webrtc" class="text-muted">Checking...</span></li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="col-lg-4 col-md-6"> <!-- Added col-md-6 -->
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">Port Security</h5>
+                            <button class="btn btn-primary btn-sm" id="start-port-scan">
+                                <i class="bi bi-search me-1"></i> Run Scan
+                            </button>
+                        </div>
+                        <div class="card-body p-2">
+                            <p class="text-center text-body-secondary d-none" id="port-scan-loader">
+                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                Scanning...
+                            </p>
+                            <div id="port-scan-results">
+                                <p class="text-center text-body-secondary p-3">Click "Run Scan" to check for open ports.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6"> <!-- Added col-md-6 -->
+                     <div class="card shadow-sm border-0">
+                        <div class="card-header"><h5 class="mb-0">Network Speed</h5></div>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item d-flex justify-content-between"><strong>Download:</strong> <span id="speed-download" class="text-muted"></span></li>
+                            <li class="list-group-item d-flex justify-content-between"><strong>Upload:</strong> <span id="speed-upload" class="text-muted"></span></li>
+                            <li class="list-group-item d-flex justify-content-between"><strong>Ping:</strong> <span id="speed-ping" class="text-muted"></span></li>
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <!-- Leaflet JS (for Map) -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Theme Toggler Script -->
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

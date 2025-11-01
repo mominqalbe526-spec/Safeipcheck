@@ -1,0 +1,40 @@
+/* Stability Gauge Container */
+.gauge-container {
+    position: relative;
+    width: 100%;
+    max-width: 280px;
+    margin: 1rem auto 0;
+}
+
+.gauge-text {
+    position: absolute;
+    top: 68%; /* Adjusted for semi-circle */
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 3.5rem;
+    font-weight: bold;
+    transition: color 0.3s ease;
+}
+
+/* Make charts responsive */
+@media (max-width: 768px) {
+    /* We let the charts be responsive by default */
+}
+
+/* --- NEW: Mobile font adjustments --- */
+@media (max-width: 576px) { /* Small devices */
+    #status-text {
+        font-size: 0.875rem; /* Make status text a bit smaller */
+    }
+    .card-body.p-4.text-center .fs-5 {
+        font-size: 1rem !important; /* Make subtitle smaller */
+        margin-bottom: 1rem !important;
+    }
+    .card-body.p-4.text-center .btn-lg {
+        padding: .5rem 1rem !important; /* Make button smaller */
+        font-size: 1rem !important;
+    }
+    .gauge-text {
+        font-size: 2.5rem; /* Smaller gauge text on mobile */
+    }
+}

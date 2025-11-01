@@ -1,0 +1,8 @@
+Flask
+requests
+speedtest-cli
+reportlab
+python-dotenv
+Flask-SocketIO
+gevent
+gunicorn
